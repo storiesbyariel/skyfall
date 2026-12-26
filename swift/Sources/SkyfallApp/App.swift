@@ -1013,6 +1013,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Global Esc-Esc-Esc... (double tap within 600 ms) cancel monitor,
     // Esc while acting, and the global stop hotkey.
+    private let f5Monitor = F5Monitor()
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var lastEsc: Date?
@@ -1112,6 +1113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onCheckForUpdates = { [weak self] in self?.checkForUpdates() }
         settings.onActivationChange = { [weak self] activation in
             (self?.driver as? RealSession)?.setVoiceActivation(activation)
+            self?.updateF5Monitor()
             // Hands-free would hear the room while a request is typed.
             if activation != .holdToTalk, self?.typing.isOn == true { self?.muteForTyping() }
         }
@@ -1144,6 +1146,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Entries may have become too old while Skyfall was not running.
         Task.detached(priority: .utility) { ActionLog.shared.expire() }
 
+        f5Monitor.onChange = { [weak self] down in
+            guard let self, self.settings.holdToTalk, let real = self.driver as? RealSession else { return }
+            real.setHoldToTalkPressed(down)
+        }
         installGlobalMonitor()
         // --focus-test is --demo plus assertions (the mock timeline).
         if demo && !focusTest {
@@ -1252,6 +1258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startSession(demo: Bool) {
+        f5Monitor.setEnabled(false)
         (driver as? RealSession)?.stopAgentTask()
         eventTask?.cancel()
         voicePreview?.cancel()
@@ -1298,6 +1305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let newSession = SkyfallSession(driver: newDriver)
         session = newSession
         driver = newDriver
+        updateF5Monitor()
         var initialSnapshot = SessionSnapshot()
         // The scripted demo simulates a live microphone so the waveform moves;
         // the real session starts muted until the voice engine reports in.
@@ -1646,7 +1654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installGlobalMonitor() {
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
             MainActor.assumeIsolated {
-                self?.handleHoldToTalk(event)
+                self?.f5Monitor.handleStandardKey(event)
                 // Esc. Held down it is still one press: the first may have
                 // closed the text field, and the rest must not stop the request.
                 guard event.type == .keyDown, event.keyCode == 53, !event.isARepeat else { return }
@@ -1657,7 +1665,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // typed-request field, history).
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
             let consumed = MainActor.assumeIsolated { () -> Bool in
-                self?.handleHoldToTalk(event)
+                self?.f5Monitor.handleStandardKey(event)
                 guard event.type == .keyDown, event.keyCode == 53, !event.isARepeat else { return false }
                 return self?.handleEscapeKey(modifiers: event.modifierFlags) ?? false
             }
@@ -1665,19 +1673,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func handleHoldToTalk(_ event: NSEvent) {
-        guard settings.holdToTalk, let real = driver as? RealSession else { return }
-        let option = event.modifierFlags.contains(.option)
-        if event.type == .flagsChanged, !option {
-            real.setHoldToTalkPressed(false)
-            return
-        }
-        guard event.keyCode == 49 else { return } // Space
-        if event.type == .keyDown, option {
-            real.setHoldToTalkPressed(true)
-        } else if event.type == .keyUp {
-            real.setHoldToTalkPressed(false)
-        }
+    private func updateF5Monitor() {
+        f5Monitor.setEnabled(driver is RealSession && settings.holdToTalk && settings.micEnabled)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        f5Monitor.setEnabled(false)
     }
 
     /// Global stop hotkey (⇧⌘Esc), Esc during a request that may act,
@@ -1978,6 +1979,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         typing = TypingMode()
         settings.micEnabled = enabled
+        updateF5Monitor()
         // Reassign the entire snapshot so @Published fires. The session's
         // setMicEnabled updates its own snapshot but events don't carry
         // micEnabled, so the store would otherwise stay stale.
@@ -2046,6 +2048,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func muteForTyping() {
         settings.micEnabled = false
+        updateF5Monitor()
         store.snapshot.micEnabled = false
         updateMenuState(snapshot: store.snapshot)
         if let real = driver as? RealSession {

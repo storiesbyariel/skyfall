@@ -156,7 +156,7 @@
 "status.stopped" = "Zatrzymano";
 "status.released" = "Zatrzymano — zwolnione przytrzymane klawisze i przyciski: %@";
 "status.limit" = "Zatrzymano — limit czynności na polecenie: %@. Wydaj nowe polecenie.";
-"status.hold" = "Przytrzymaj ⌥Spacja, aby mówić";
+"status.hold" = "Przytrzymaj F5, aby mówić";
 "status.programClick" = "To kliknięcie pochodziło z programu. Użyj samej myszy lub gładzika.";
 "status.hardware" = "Potwierdzenie wymaga fizycznego kliknięcia lub naciśnięcia klawisza";
 "status.refused" = "Odrzucono potwierdzenie: wymagane jest fizyczne kliknięcie lub klawisz";

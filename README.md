@@ -1,3 +1,24 @@
+## Fork: F5 push-to-talk on MacBook
+
+In **Settings → Voice**, turn on voice input and select **Hold F5**.
+Hold the microphone key while speaking, then release it to finish the request.
+Other listening modes and the action confirmation policy are independent.
+The app processes microphone samples for recognition only while the key is
+held in this mode. macOS may still show its microphone indicator between requests.
+
+This fork observes the built-in keyboard's F5 HID element without grabbing the
+keyboard. It does not synthesize Option-Space or require Karabiner. Leave
+any F5 remapping off. If macOS Dictation opens too, change its shortcut in
+System Settings → Keyboard. If macOS denies raw input access, try Fn-F5
+(standard F5) or review Input Monitoring and relaunch the app.
+
+To test, select **Only show me** and ask “show me the Apple menu” while
+holding F5. Verify that speech before pressing and after releasing is ignored,
+that a long press makes one request, and that Option-Space still goes to
+your other app. Check your firewall rule for the new build before opening it.
+A locally signed build may have a different identity from the published app.
+The upstream download links below install the original app without this change.
+
 <p align="center">
   <img src="docs/images/app-icon.png" alt="Skyfall app icon" width="112">
 </p>
@@ -120,7 +141,7 @@ control under the mouse. A red dot on the bar means every app is allowed.
 General also has start at login and the state of the three permissions. Actions has
 a list of apps Skyfall never opens, clicks or types in, whatever the policy; it can
 still read them. Voice picks when Skyfall listens (always, after "Hey Skyfall", or
-while ⌥Space is held), the microphone (with its level), whether to ignore sound from this Mac, the language
+while F5 is held), the microphone (with its level), whether to ignore sound from this Mac, the language
 for Apple SpeechAnalyzer, and the voice and speed of spoken replies. Privacy turns the action
 history off, limits how long it is kept, and clears it.
 It also has the update check: at launch and once a day Skyfall asks GitHub for a
@@ -347,7 +368,7 @@ drawing is an example with the app's default timings. What happens on the way:
 - **Listening.** Skyfall resamples the microphone to 16 kHz and, on a device with
   several channels, uses the one that hears you. It carries on when headphones
   connect or the input changes. It listens always, after "Hey Skyfall", or while
-  you hold ⌥Space.
+  you hold F5.
 - **Keeping the first word.** Silero VAD notices speech slightly late, and gets
   less attentive after a few seconds of quiet. Skyfall feeds it 20 ms at a time,
   restarts it every second while nobody speaks, and adds up to 500 ms of earlier

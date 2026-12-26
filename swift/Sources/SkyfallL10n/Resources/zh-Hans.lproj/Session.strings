@@ -156,7 +156,7 @@
 "status.stopped" = "已停止";
 "status.released" = "已停止，已释放 %@ 个按住的输入";
 "status.limit" = "已停止。每个请求最多执行 %@ 次操作，请重新发出请求。";
-"status.hold" = "按住 ⌥空格键说话";
+"status.hold" = "按住 F5说话";
 "status.programClick" = "这次点按来自程序。请用鼠标或触控板点按。";
 "status.hardware" = "确认需要实际点按或按键";
 "status.refused" = "已拒绝确认，需要实际点按或按键";

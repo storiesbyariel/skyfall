@@ -156,7 +156,7 @@
 "status.stopped" = "Stopped";
 "status.released" = "Stopped — released %@ held input(s)";
 "status.limit" = "Stopped — limit of %@ actions per request. Please make a new request.";
-"status.hold" = "Hold ⌥Space to talk";
+"status.hold" = "Hold F5 to talk";
 "status.programClick" = "That click came from a program. Use the mouse or trackpad itself.";
 "status.hardware" = "Confirmation needs a physical click or key press";
 "status.refused" = "Confirmation refused: hardware input required";

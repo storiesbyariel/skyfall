@@ -176,10 +176,7 @@ private struct ListeningPicture: View {
                     }
                 }
             case .holdToTalk:
-                HStack(spacing: 5) {
-                    key(l10n.string("listening.option", table: .settings), width: 26, tint: tint)
-                    key(l10n.string("listening.space", table: .settings), width: 62, tint: tint)
-                }
+                key(l10n.string("shortcuts.hold.keys", table: .settings), width: 44, tint: tint)
             }
         }
         .accessibilityHidden(true)

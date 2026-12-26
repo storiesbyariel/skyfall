@@ -120,7 +120,7 @@
 "shortcuts.detail" = "Działa w każdej aplikacji. Gdy Skyfall jest uruchomiony, inne aplikacje nie otrzymują tego skrótu.";
 "shortcuts.history" = "Menu: Historia…";
 "shortcuts.hold" = "Przytrzymaj, aby mówić";
-"shortcuts.hold.keys" = "⌥Spacja";
+"shortcuts.hold.keys" = "F5";
 "shortcuts.stop" = "Zatrzymanie z każdego miejsca";
 "shortcuts.stop.keys" = "⇧⌘Esc · Esc podczas działania";
 "shortcuts.title" = "Skróty";
@@ -371,23 +371,21 @@
 "listening.followUp" = "Pomijaj frazę po poleceniu";
 "listening.followUp.detail" = "Do kolejnego polecenia zaraz po poprzednim, na przykład „now click it”.";
 "listening.hey" = "Hey";
-"listening.hold" = "Przytrzymaj ⌥Spacja";
+"listening.hold" = "Przytrzymaj F5";
 "listening.hold.detail" = "Słyszy Cię, gdy przytrzymujesz klawisze.";
 "listening.ignored" = "Zignorowano";
 "listening.name" = "Wystarczy samo „Skyfall”";
 "listening.name.detail" = "„Skyfall, open Safari” działa bez „hey”. Skyfall może też zareagować, gdy o nim mówisz.";
 "listening.note" = "„Stop” oraz „tak” lub „nie” w odpowiedzi na pytanie nie wymagają frazy. Mikrofon pozostaje włączony, aby ją usłyszeć; to, co mówisz, zostaje na tym Macu i nie jest przechowywane.";
 "listening.open" = "Open Safari";
-"listening.openByKey" = "⌥Spacja + „Open Safari”";
+"listening.openByKey" = "F5 + „Open Safari”";
 "listening.openByName" = "Skyfall, open Safari";
 "listening.openByPhrase" = "Hey Skyfall, open Safari";
 "listening.opens" = "Otwiera Safari";
-"listening.option" = "⌥";
 "listening.phrase" = "„Hey Skyfall”";
 "listening.phrase.detail" = "Powiedz to najpierw. Inne rozmowy są ignorowane.";
 "listening.request" = "Też uznawane za polecenie";
 "listening.seconds" = "%ld s";
-"listening.space" = "spacja";
 "listening.title" = "Kiedy słuchać";
 "listening.window" = "Can you open the window?";
 

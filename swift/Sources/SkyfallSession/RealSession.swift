@@ -414,7 +414,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// still confirmed by the cascade regardless of these preferences.
     public var confirmAppLaunches = false
     public var confirmRoutineActions = false
-    /// Hands-free is the default; hold-to-talk listens only while ⌥Space is held.
+    /// Hands-free is the default; hold-to-talk listens only while F5 is held.
     public var voiceSettings = VoiceSettings()
     private var holdToTalkPressed = false
     private var lastScrollMemory: (direction: Direction, amount: Int)?
@@ -843,7 +843,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         withLock { holdToTalkPressed = false }
         send(.holdingToTalk(false))
         if activation == .holdToTalk {
-            send(.statusText("Hold ⌥Space to talk"))
+            send(.statusText("Hold F5 to talk"))
         }
         stayAwake(forMs: 0)
     }
@@ -1912,7 +1912,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
 
     private func flushHoldToTalk() {
         Task { await self.flushVoiceSession() }
-        send(.statusText("Hold ⌥Space to talk"))
+        send(.statusText("Hold F5 to talk"))
     }
 
     // MARK: Filler gate and fragment joining (round 10b item 1)
