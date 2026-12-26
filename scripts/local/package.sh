@@ -1,10 +1,15 @@
 #!/bin/bash
 # Package only local code and the four pinned release runtimes.
 set -euo pipefail
+script_dir=$(cd "$(dirname "$0")" && pwd)
+bash "$script_dir/sign.sh" --check
 bin=$1
 app=$2
 test ! -e "$app"
-release=/Applications/Skyfall.app/Contents
+release=${SKYFALL_RELEASE_CONTENTS:-/Applications/Skyfall.app/Contents}
+if [[ -z "${SKYFALL_RELEASE_CONTENTS:-}" && ! -d "$release" ]]; then
+    release="$(cd "$(dirname "$0")/../../.." && pwd)/runtime-0.3.1/Contents"
+fi
 (
 cd "$release/Frameworks"
 shasum -a 256 -c <<'HASHES'
@@ -26,7 +31,5 @@ plutil -replace SkyfallBuildConfiguration -string local "$out/Info.plist"
 cp "$release/Frameworks"/{libLiteRtDispatch_AppleCoreAI,liblitert-lm,libonnxruntime,libsherpa-onnx-c-api}.dylib "$out/Frameworks/"
 cp -R "$release/Resources"/{AppIcon.icns,en.lproj,zh-Hans.lproj,models.lock,keymap.json} "$out/Resources/"
 cp -R "$bin"/skyfall_{SkyfallL10n,SkyfallOnboarding}.bundle "$out/Resources/"
-for lib in "$out/Frameworks/"*.dylib; do codesign -f -s - "$lib"; done
-codesign -f -s - "$app"
-codesign --verify --strict --deep "$app"
+bash "$script_dir/sign.sh" "$app"
 echo "$app"
