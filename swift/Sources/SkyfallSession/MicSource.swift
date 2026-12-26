@@ -94,7 +94,12 @@ struct EchoWatch {
 }
 
 final class MicSource: @unchecked Sendable {
-    private var engine = AVAudioEngine()
+    private lazy var engine = AVAudioEngine()
+    private var pinned: BuiltInCapture?
+
+    static func usesPinnedCapture(uid: String?, cancelsEcho: Bool) -> Bool {
+        uid == "BuiltInMicrophoneDevice" && !cancelsEcho
+    }
     /// 16 kHz mono float samples, plus the chunk's RMS level.
     var onChunk: (([Float], Double) -> Void)?
     /// True when echo cancellation is wanted and does not work. Not while the
@@ -143,6 +148,19 @@ final class MicSource: @unchecked Sendable {
     }
 
     func start() throws {
+        // A capture-only session avoids rebuilding a duplex audio graph when
+        // Bluetooth playback moves to another device. Do not silently switch mics.
+        if let deviceUID, Self.usesPinnedCapture(uid: deviceUID, cancelsEcho: cancelsEcho) {
+            try restarts.sync {
+                let capture = BuiltInCapture()
+                pinned = capture
+                try capture.start(uid: deviceUID) { [weak self] samples, level in
+                    self?.onChunk?(samples, level)
+                }
+                onEchoCancellation?(false)
+            }
+            return
+        }
         addDeviceListener()
         try restarts.sync {
             observeEngine()
@@ -231,9 +249,14 @@ final class MicSource: @unchecked Sendable {
         self.setup = setup
         // Before the format is read: it is the device's.
         if let device = setup.device {
+            #if compiler(>=6.4)
             try input.withAUAudioUnit { unit in
                 if unit.deviceID != device { try unit.setDeviceID(device) }
             }
+            #else
+            let unit = input.auAudioUnit
+            if unit.deviceID != device { try unit.setDeviceID(device) }
+            #endif
         }
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw MicError.noInputFormat }
@@ -317,6 +340,11 @@ final class MicSource: @unchecked Sendable {
         removeDeviceListener()
         restarts.sync {
             stopped = true
+            if let pinned {
+                pinned.stop()
+                self.pinned = nil
+                return
+            }
             if let observer { NotificationCenter.default.removeObserver(observer) }
             observer = nil
             engine.inputNode.removeTap(onBus: 0)
@@ -390,5 +418,52 @@ final class MicResampler {
             return input
         }
         return (Array(UnsafeBufferPointer(start: output.floatChannelData![0], count: Int(output.frameLength))), rms)
+    }
+}
+
+/// The built-in microphone has a stable UID independent of the playback route.
+private final class BuiltInCapture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
+    private let session = AVCaptureSession()
+    private let output = AVCaptureAudioDataOutput()
+    private let queue = DispatchQueue(label: "skyfall.mic.builtin")
+    private let resampler = MicResampler(firstChannelOnly: false)
+    private var deliver: (([Float], Double) -> Void)?
+
+    func start(uid: String, deliver: @escaping ([Float], Double) -> Void) throws {
+        guard let device = AVCaptureDevice(uniqueID: uid), device.hasMediaType(.audio)
+        else { throw MicError.noInputFormat }
+        let source = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(source) else { throw MicError.noInputFormat }
+        session.addInput(source)
+        output.audioSettings = [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000,
+            AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
+        ]
+        guard session.canAddOutput(output) else { throw MicError.noInputFormat }
+        session.addOutput(output)
+        self.deliver = deliver
+        output.setSampleBufferDelegate(self, queue: queue)
+        session.startRunning()
+        guard session.isRunning else { throw MicError.noInputFormat }
+    }
+
+    func stop() {
+        output.setSampleBufferDelegate(nil, queue: nil)
+        session.stopRunning()
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+        guard let description = sample.formatDescription, sample.numSamples > 0 else { return }
+        let format = AVAudioFormat(cmAudioFormatDescription: description)
+        guard format.channelCount == 1, format.commonFormat == .pcmFormatFloat32,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sample.numSamples))
+        else { return }
+        buffer.frameLength = buffer.frameCapacity
+        guard CMSampleBufferCopyPCMDataIntoAudioBufferList(
+            sample, at: 0, frameCount: Int32(sample.numSamples), into: buffer.mutableAudioBufferList
+        ) == noErr, let (samples, level) = resampler.convert(buffer) else { return }
+        deliver?(samples, level)
     }
 }

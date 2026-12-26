@@ -17,7 +17,8 @@
 "actions.detail" = "删除、发送、购买、发布等可能无法撤销的操作始终需要确认。更改默认设置、授予权限或安装你未要求安装的内容也需要确认。";
 "actions.disabled" = "已关闭，因为 Skyfall 设为从不询问。";
 "actions.neverAsk" = "从不询问，发送或删除前也不询问";
-"actions.pause" = "移动鼠标或按任意键可暂停 Skyfall。按 ⇧⌘Esc 可停止。";
+"actions.independentPointer" = "尽可能让我的鼠标指针自由移动";
+"actions.pause" = "点击、滚动或打字会暂停 Skyfall。Skyfall 使用鼠标时，移动指针也会暂停。按 ⇧⌘Esc 停止。";
 "actions.routine" = "常规点按、输入和滚动";
 "actions.showOnly" = "仅显示操作";
 "actions.stopAllowing" = "不再允许 %@";

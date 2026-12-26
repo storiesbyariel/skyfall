@@ -17,7 +17,8 @@
 "actions.detail" = "Potencjalnie nieodwracalne czynności, takie jak usuwanie, wysyłanie, kupowanie i publikowanie, zawsze wymagają potwierdzenia. Dotyczy to też zmiany ustawień domyślnych, przyznania uprawnień i instalowania czegoś, o co nie było prośby.";
 "actions.disabled" = "Wyłączone, ponieważ Skyfall ma nigdy nie pytać.";
 "actions.neverAsk" = "Nigdy nie pytaj, nawet przed wysłaniem lub usunięciem";
-"actions.pause" = "Porusz myszą lub naciśnij klawisz, aby wstrzymać Skyfall. ⇧⌘Esc zatrzymuje go.";
+"actions.independentPointer" = "Pozostaw mój wskaźnik wolny, gdy to możliwe";
+"actions.pause" = "Klikanie, przewijanie i pisanie wstrzymują Skyfall. Ruch wskaźnika też, gdy Skyfall używa myszy. ⇧⌘Esc zatrzymuje działanie.";
 "actions.routine" = "Zwykłym klikaniem, pisaniem i przewijaniem";
 "actions.showOnly" = "Tylko pokazuj";
 "actions.stopAllowing" = "Przestań pozwalać: %@";

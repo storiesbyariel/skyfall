@@ -17,7 +17,8 @@
 "actions.detail" = "Potentially irreversible actions always require confirmation, including deleting, sending, buying, or publishing. So do changing a default, giving a permission, or installing something you did not ask for.";
 "actions.disabled" = "Off, because Skyfall is set to never ask.";
 "actions.neverAsk" = "Never ask, not even before sending or deleting";
-"actions.pause" = "Move the mouse or press a key to pause Skyfall. ⇧⌘Esc stops it.";
+"actions.independentPointer" = "Keep my pointer free when possible";
+"actions.pause" = "Clicks, scrolling and typing pause Skyfall. Moving the pointer also pauses it while it uses your mouse. ⇧⌘Esc stops it.";
 "actions.routine" = "Routine clicks, typing, and scrolling";
 "actions.showOnly" = "Only show me";
 "actions.stopAllowing" = "Stop allowing %@";

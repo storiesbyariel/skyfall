@@ -123,15 +123,18 @@ final class ActiveRequest: @unchecked Sendable {
     var pointer: CGPoint?
     /// The coding agent that asked for this; nil for the person's own.
     let agent: AgentTask?
+    /// Snapshot once so changing settings cannot change takeover behavior mid-step.
+    let independentPointer: Bool
     /// What is to be done: the request's text, or for an answer the request
     /// that led to the question.
     var goal: String { choice?.request ?? info.text }
     /// The history says who asked.
     var loggedText: String { agent.map { "\($0.client): \(info.text)" } ?? info.text }
 
-    init(info: RequestInfo, previewOnly: Bool = false, choice: PendingChoice? = nil, agent: AgentTask? = nil) {
+    init(info: RequestInfo, previewOnly: Bool = false, choice: PendingChoice? = nil, agent: AgentTask? = nil, independentPointer: Bool = false) {
         self.info = info
         self.agent = agent
+        self.independentPointer = independentPointer || agent != nil
         self.previewOnly = previewOnly
         self.choice = choice
         self.currentTaskText = choice?.request ?? info.text
@@ -502,6 +505,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// `agentMouseWaitMs` the card says so.
     public var agentMouseFreeMs: Double = 400
     public var agentMouseWaitMs: Double = 10_000
+    public var independentPointerEnabled: @Sendable () -> Bool = { false }
     /// Where the person left the pointer (tests); nil: ask macOS.
     var mouseHomeProvider: (@Sendable () -> CGPoint?)?
     private var lastPersonInputMs: Double = 0
@@ -1487,9 +1491,19 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// The request in what was said: without the fillers before it and
     /// without what the speaker took back.
     private static func settledRequest(_ spoken: String) -> String {
-        SkyfallCore.withoutCorrectedPart(
+        let cleaned = SkyfallCore.withoutCorrectedPart(
             RequestGate.stripPreamble(SkyfallCore.leadingCorrection(spoken) ?? spoken)
         )
+        return spokenAddress(cleaned)
+    }
+
+    /// Speech sometimes joins the verb to the one-letter site. Only repair
+    /// a complete spoken command. Explicit URLs, typed requests and payloads
+    /// such as "type openx.com" retain their original destination or text.
+    static func spokenAddress(_ text: String) -> String {
+        let token = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".,!?"))
+        return ["openx.com", "openx dot com"].contains(token) ? "open x.com" : text
     }
 
     /// Begin one background cascade when the partial is stable. A later
@@ -2165,6 +2179,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         // "Open Notes, actually never mind."
         if trimmed != given, RequestGate.isStop(trimmed) { return false }
         guard !trimmed.isEmpty else { return false }
+        let independent = independentPointerEnabled()
         let pointer = asWritten || pointerRequest(for: trimmed) == nil ? nil : pointerNow()
         guard let (active, speculative) = withLock({ () -> (ActiveRequest, SpeculativeJob?)? in
             if request != nil { return nil }
@@ -2174,7 +2189,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 previewOnly: previewOnly,
                 // What Skyfall asked, it asked the person.
                 choice: agent == nil && namesChoice(trimmed) ? pendingChoice : nil,
-                agent: agent
+                agent: agent, independentPointer: independent
             )
             if pointer != nil {
                 // Spoken a moment ago: where the mouse was then.
@@ -2902,6 +2917,17 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         }
         guard event.isPhysicalTakeoverInput else { return }
         if isRestOfConfirmingClick(event, active: active) { return }
+        // Free cursor motion is harmless during AX work. Never ignore a
+        // click, key, drag or scroll from the person in a local request.
+        if active.independentPointer, active.agent == nil, event.type == .mouseMoved {
+            let borrowed = active.withLock { state in
+                state.mouseHome = nil
+                return state.usesMouse
+            }
+            guard borrowed else { return }
+            pause(active, reason: "you took over", event: event)
+            return
+        }
         if active.agent != nil {
             let usesMouse = active.withLock { $0.usesMouse }
             // With the button held for a drawing, movement comes as a drag.
@@ -3052,7 +3078,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// Before an agent's step that needs the mouse: wait until the person
     /// leaves it alone. False when the step must not go on.
     private func borrowMouse(_ active: ActiveRequest, while goesOn: () -> Bool) async -> Bool {
-        guard active.agent != nil else { return goesOn() }
+        guard active.independentPointer else { return goesOn() }
         let isReal = liveInput().poster is CGEventPoster
         let started = LiveClock.nowMs()
         var told = false
@@ -3064,6 +3090,10 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 send(.statusText("Waiting until you leave the mouse alone"))
             }
             if LiveClock.nowMs() - started > agentMouseWaitMs {
+                guard active.agent != nil else {
+                    pause(active, reason: "you took over")
+                    return false
+                }
                 pause(active, reason: "you are using the mouse. The agent goes on when you leave it")
                 goOnWhenIdle(active)
                 return false
@@ -3073,6 +3103,10 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         guard goesOn() else { return false }
         let (name, pid) = active.withLock { ($0.expectedAppName ?? "", $0.expectedPid) }
         guard liveFrontAppMatches(expectedName: name, expectedPid: pid) else {
+            guard active.agent != nil else {
+                pause(active, reason: "you took over")
+                return false
+            }
             pause(active, reason: "\(name) is not in front. The agent goes on when you go back to it")
             goOnWhenIdle(active)
             return false
@@ -3089,12 +3123,12 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// After the step: put the pointer back where the person left it, unless
     /// they moved it meanwhile.
     private func returnMouse(_ active: ActiveRequest) async {
-        let home = active.withLock {
+        let home = active.withLock { state in
             defer {
-                $0.usesMouse = false
-                $0.mouseHome = nil
+                state.usesMouse = false
+                state.mouseHome = nil
             }
-            return $0.usesMouse ? $0.mouseHome : nil
+            return state.usesMouse ? state.mouseHome : nil
         }
         guard let home else { return }
         let input = liveInput()
@@ -3966,11 +4000,8 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             let point = CGPoint(x: x, y: y)
             clickFeedback?(point)
             if liveAX || elementPresser != nil {
-                // Glide the cursor there first so the AX press (which does
-                // not move the pointer) still shows where the click lands.
-                // Not for an agent: the person may be using the mouse, and
-                // Skyfall's own cursor shows the place.
-                if active.agent == nil {
+                // A ripple marks an AX press without moving the physical pointer.
+                if !active.independentPointer {
                     guard input.easeMouseTo(point, while: goesOn) else { return .interrupted }
                 }
                 guard goesOn() else { return .interrupted }
@@ -3983,22 +4014,22 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 if pressed { return LivePostResult(ok: true, message: "pressed") }
             }
             guard await borrowMouse(active, while: goesOn) else { return .interrupted }
-            if active.agent != nil, liveAX, !AXActions.isInView(element, pid: pid_t(pid)) { return Self.outOfView }
+            if active.independentPointer, liveAX, !AXActions.isInView(element, pid: pid_t(pid)) { return Self.outOfView }
             if let refusal = coveredRefusal(point, pid: pid, element: element, agent: active.agent) { return refusal }
-            guard input.click(at: point, atOnce: active.agent != nil, while: goesOn) else { return .interrupted }
+            guard input.click(at: point, atOnce: active.independentPointer, while: goesOn) else { return .interrupted }
             return LivePostResult(ok: true, message: "clicked")
         case .clickPoint(let x, let y, let target):
             let point = CGPoint(x: x, y: y)
             clickFeedback?(point)
             if liveAX {
-                guard input.easeMouseTo(point, while: goesOn) else { return .interrupted }
+                guard goesOn(), active.independentPointer || input.easeMouseTo(point, while: goesOn) else { return .interrupted }
                 if AXActions.press(at: point, pid: pid_t(pid), label: target) {
                     return LivePostResult(ok: true, message: "pressed")
                 }
             }
             guard await borrowMouse(active, while: goesOn) else { return .interrupted }
             if let refusal = coveredRefusal(point, pid: pid, element: nil, agent: active.agent) { return refusal }
-            guard input.click(at: point, atOnce: active.agent != nil, while: goesOn) else { return .interrupted }
+            guard input.click(at: point, atOnce: active.independentPointer, while: goesOn) else { return .interrupted }
             return LivePostResult(ok: true, message: "clicked")
         case .press(let combo):
             input.press(combo)
@@ -4024,9 +4055,9 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 let c = Self.center(into)
                 let point = CGPoint(x: c.x, y: c.y)
                 guard await borrowMouse(active, while: goesOn) else { return .interrupted }
-                if forAgent, !AXActions.isInView(into, pid: pid_t(pid)) { return Self.outOfView }
+                if active.independentPointer, liveAX, !AXActions.isInView(into, pid: pid_t(pid)) { return Self.outOfView }
                 if let refusal = coveredRefusal(point, pid: pid, element: into, agent: active.agent) { return refusal }
-                guard input.click(at: point, atOnce: active.agent != nil, while: goesOn) else { return .interrupted }
+                guard input.click(at: point, atOnce: active.independentPointer, while: goesOn) else { return .interrupted }
             }
             if inserted { return LivePostResult(ok: true, message: "typed") }
             guard goesOn() else { return .interrupted }
@@ -4036,7 +4067,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             guard await borrowMouse(active, while: goesOn) else { return .interrupted }
             let point: CGPoint?
             if let at {
-                if active.agent != nil, liveAX, !AXActions.isInView(at, pid: pid_t(pid)) { return Self.outOfView }
+                if active.independentPointer, liveAX, !AXActions.isInView(at, pid: pid_t(pid)) { return Self.outOfView }
                 let c = Self.center(at)
                 point = CGPoint(x: c.x, y: c.y)
             } else {
@@ -4093,6 +4124,10 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             let draws = { [self] in
                 guard goesOn() else { return false }
                 guard !liveFrontAppMatches(expectedName: name, expectedPid: pid) else { return true }
+                guard active.agent != nil else {
+                    pause(active, reason: "you took over")
+                    return false
+                }
                 pause(active, reason: "\(name) is not in front. The agent draws the rest when you go back to it")
                 goOnWhenIdle(active)
                 return false

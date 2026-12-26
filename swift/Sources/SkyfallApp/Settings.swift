@@ -435,6 +435,7 @@ private struct SettingsPane: View {
     @Binding var ignoresMacSound: Bool
     @Binding var confirmAppLaunches: Bool
     @Binding var confirmRoutineActions: Bool
+    @AppStorage("skyfall.independentPointer") private var independentPointer = true
     @Binding var policy: ActingPolicy
     @Binding var cursor: CursorLook
     @Binding var pointing: PointingSettings
@@ -635,6 +636,7 @@ private struct SettingsPane: View {
             }
             .pickerStyle(.radioGroup)
             .labelsHidden()
+            Toggle(l10n.string("actions.independentPointer", table: .settings), isOn: $independentPointer)
             if policy == .neverAsk {
                 Label(
                     l10n.string("actions.warning", table: .settings),

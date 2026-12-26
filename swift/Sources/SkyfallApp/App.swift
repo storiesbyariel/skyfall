@@ -1275,6 +1275,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 modelsRoot: SkyfallCore.modelRoot(),
                 voiceEngine: settings.voiceEngine
             )
+            real.independentPointerEnabled = {
+                UserDefaults.standard.object(forKey: "skyfall.independentPointer") as? Bool ?? true
+            }
             real.threshold = settings.threshold
             // Decide while the user is still finishing the sentence.
             real.speculativeDecide = true
