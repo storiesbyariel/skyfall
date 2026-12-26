@@ -2147,7 +2147,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.models = controller
         if !autopilot { installModelUpdates(controller.modelUpdater) }
         if chooseInstalledSpeechEngine() { refreshVoice() }
-        if let step = controller.launchStep() { controller.show(startingAt: step) }
+        if let step = controller.launchStep() {
+            controller.show(startingAt: step)
+        } else if Bundle.main.bundleIdentifier == "com.storiesbyariel.skyfall.local", !autopilot, requestText == nil {
+            let access = controller.permissions.snapshot()
+            if !access.isSatisfied || (settings.micEnabled && !access.microphone) {
+                settings.select(.general)
+                openSettings()
+            }
+        }
     }
 
     /// Downloading a model does not choose it, and removing one does not

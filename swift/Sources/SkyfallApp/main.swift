@@ -32,6 +32,25 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 // no Dock icon, and nothing but the protocol on stdout.
 if arguments.first == "--mcp" { AgentRelay.run() }
 
+// Local builds keep their own preferences and macOS privacy identity.
+// Reuse only setup for the same models and selected UI / voice preferences.
+// Never import app allowances, connected agents, credentials or login items.
+if Bundle.main.bundleIdentifier == "com.storiesbyariel.skyfall.local",
+   !UserDefaults.standard.bool(forKey: "skyfall.local.initialized") {
+    let defaults = UserDefaults.standard
+    let old = defaults.persistentDomain(forName: "io.github.pyckamil.skyfall") ?? [:]
+    for suffix in ["onboarding.completed", "onboarding.schema", "onboarding.prepare", "onboarding.terms",
+                   "onboarding.tryIt", "onboarding.voice", "onboarding.voiceEngine", "voiceEngine",
+                   "inputDevice", "voiceActivation", "voiceInput", "typeShortcut", "ignoresMacSound",
+                   "cursorColor", "cursorSize", "cursorStyle", "cursorGlides", "interfaceLanguage",
+                   "saveHistory", "historyDays", "confidenceThreshold"] {
+        let key = "skyfall." + suffix
+        if let value = old[key], defaults.object(forKey: key) == nil { defaults.set(value, forKey: key) }
+    }
+    defaults.set(false, forKey: "skyfall.checksForUpdates")
+    defaults.set(true, forKey: "skyfall.local.initialized")
+}
+
 let l10n = L10n.resolved()
 var demoMode = false
 var focusTest = false

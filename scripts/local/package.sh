@@ -16,8 +16,10 @@ HASHES
 )
 out="$app/Contents"
 mkdir -p "$out"/{MacOS,Frameworks,Resources}
-cp "$bin/SkyfallApp" "$out/MacOS/Skyfall"
+cp "$bin/SkyfallApp" "$out/MacOS/SkyfallLocal"
 cp "$release"/{Info.plist,PkgInfo} "$out/"
+plutil -replace CFBundleIdentifier -string 'com.storiesbyariel.skyfall.local' "$out/Info.plist"
+plutil -replace CFBundleExecutable -string 'SkyfallLocal' "$out/Info.plist"
 plutil -replace CFBundleDisplayName -string 'Skyfall Local' "$out/Info.plist"
 plutil -replace CFBundleName -string 'Skyfall Local' "$out/Info.plist"
 plutil -replace SkyfallBuildConfiguration -string local "$out/Info.plist"
